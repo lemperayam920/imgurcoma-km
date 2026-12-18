@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Video</title>
+<style>
+  :root { color-scheme: dark; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; background: #000; overflow: hidden; }
+
+  /* Seluruh layar gelap adalah area sentuh/klik, tanpa tulisan atau tombol yang kelihatan */
+  .hit { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #000;
+    cursor: default; -webkit-tap-highlight-color: transparent; }
+  .hit:focus-visible { outline: 2px solid #3a3a3a; outline-offset: -6px; }
+
+  .stage { position: fixed; inset: 0; z-index: 9999; background: #000; display: none; }
+  .stage.on { display: block; }
+  .stage video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
+  .close { position: absolute; top: max(16px, env(safe-area-inset-top)); right: 16px; z-index: 2;
+    width: 48px; height: 48px; border: 0; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff;
+    font-size: 32px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+  .close:hover { background: rgba(255,255,255,.22); }
+  .close:focus-visible { outline: 3px solid #8ab4ff; }
+</style>
+</head>
+<body>
+
+<button class="hit" id="hit" type="button" aria-label="Putar video"></button>
+
+<div class="stage" id="stage">
+  <button class="close" id="close" type="button" aria-label="Tutup">&times;</button>
+  <video id="vid" playsinline preload="auto"></video>
+</div>
+
+<script>
+  const VIDEO_WEBM = "bool.webm";     // link/jalur file .webm, contoh: "video.webm"
+  const VIDEO_MP4  = "bool.webm";     // opsional: cadangan .mp4 untuk iPhone/Safari lama
+  const VOLUME     = 1.0;    // 0 sampai 1
+  const LOOP       = true;   // true = diulang terus sampai ditutup
+
+  const hit = document.getElementById('hit');
+  const stage = document.getElementById('stage');
+  const closeBtn = document.getElementById('close');
+  const vid = document.getElementById('vid');
+
+  function addSource(url, type) {
+    if (!url || !url.trim()) return;
+    const s = document.createElement('source');
+    s.src = url.trim(); s.type = type;
+    vid.appendChild(s);
+  }
+  addSource(VIDEO_WEBM, 'video/webm');
+  addSource(VIDEO_MP4, 'video/mp4');
+  const hasVideo = vid.children.length > 0;
+  if (hasVideo) vid.load();       // dimuat dari awal supaya langsung jalan saat disentuh
+  vid.loop = LOOP;
+  vid.volume = VOLUME;
+
+  let wasFullscreen = false;
+
+  function goFullscreen() {
+    const el = document.documentElement;
+    const fn = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+    if (!fn) return;
+    try { const r = fn.call(el); if (r && r.catch) r.catch(() => {}); } catch (e) {}
+  }
+  function leaveFullscreen() {
+    const fn = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+    if (fn && (document.fullscreenElement || document.webkitFullscreenElement)) {
+      try { const r = fn.call(document); if (r && r.catch) r.catch(() => {}); } catch (e) {}
+    }
+  }
+
+  function open() {
+    if (!hasVideo) { console.warn('VIDEO_WEBM belum diisi'); return; }
+    stage.classList.add('on');
+    goFullscreen();               // harus dipanggil langsung dari sentuhan/klik
+    vid.currentTime = 0;
+    vid.muted = false;
+    vid.play().catch(() => {});
+  }
+
+  function close() {
+    stage.classList.remove('on');
+    vid.pause();
+    wasFullscreen = false;
+    leaveFullscreen();
+  }
+
+  hit.addEventListener('click', open);
+  closeBtn.addEventListener('click', close);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && stage.classList.contains('on')) close(); });
+
+  // Kalau keluar dari fullscreen (misalnya tekan Esc), tutup juga videonya
+  function onFsChange() {
+    const on = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    if (on) wasFullscreen = true;
+    else if (wasFullscreen && stage.classList.contains('on')) close();
+  }
+  document.addEventListener('fullscreenchange', onFsChange);
+  document.addEventListener('webkitfullscreenchange', onFsChange);
+</script>
+</body>
+</html>
